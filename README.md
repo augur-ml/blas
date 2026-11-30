@@ -30,23 +30,16 @@ The same manifest passed the test suite on macOS ARM64 and Ubuntu 24.04 ARM64.
 forge test
 ```
 
-For a local consumer, add these entries to its `forge.toml`.
-This example assumes the application and `blas` are sibling directories.
+Add the package to a consumer's `forge.toml` and opt in to its native binding.
+Forge links Accelerate on macOS and OpenBLAS on Linux (install
+`libopenblas-dev` on Debian and Ubuntu).
 
 ```toml
 [deps]
-blas = { path = "../blas", grant = ["IO.Foreign"] }
+blas = { git = "https://github.com/march-language/blas.git", tag = "v0.1.0", grant = ["IO.Foreign"] }
 
-[[ffi]]
-sources = ["../blas/native/blas.c"]
-
-[[ffi]]
-os = "macos"
-link = ["-framework Accelerate"]
-
-[[ffi]]
-os = "linux"
-link = ["-lopenblas"]
+[ffi]
+dependencies = ["blas"]
 ```
 
 [MiniLM projection and attention benchmarks](bench/README.md) compare direct
