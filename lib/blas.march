@@ -1,0 +1,45 @@
+mod Blas do
+  cap verified
+  needs Ffi
+  needs IO.Foreign
+  needs IO.Foreign.Blocking
+
+  extern "blas" : Cap(Ffi) do
+    -- The C shim constructs Result so this call uses the blocking FFI pool.
+    blocking fn matmul_f32_native(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) = "march_blas_matmul_f32"
+    blocking fn matmul_transposed_rhs_f32_native(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) = "march_blas_matmul_transposed_rhs_f32"
+    blocking fn matmul_transposed_lhs_f32_native(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) = "march_blas_matmul_transposed_lhs_f32"
+  end
+
+  doc """CBLAS accepts nonnegative matrix dimensions through the signed 32-bit maximum."""
+  fn dimension_fits(value: Int): {Bool | _ == (value >= 0 && value <= 2147483647)} do
+    value >= 0 && value <= 2147483647
+  end
+
+  doc """Two valid dimensions have a nonnegative product that fits in a March `Int`."""
+  @[lemma]
+  fn matrix_extent_fits(rows: {Int | _ >= 0 && _ <= 2147483647},
+                        cols: {Int | _ >= 0 && _ <= 2147483647})
+      : {Unit | rows * cols >= 0 && rows * cols <= 4611686014132420609} do
+    ()
+  end
+
+  fn matmul_f32(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) do
+    matmul_f32_native(a, b, m, k, n)
+  end
+
+  fn matmul_transposed_rhs_f32(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) do
+    matmul_transposed_rhs_f32_native(a, b, m, k, n)
+  end
+
+  doc """Multiply stored row-major matrices of shapes `(k, m)` and `(k, n)` to produce `(m, n)`."""
+  fn matmul_transposed_lhs_f32(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) do
+    matmul_transposed_lhs_f32_native(a, b, m, k, n)
+  end
+end

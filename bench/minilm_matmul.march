@@ -1,0 +1,64 @@
+mod MiniLmMatmul do
+  needs Ffi
+  needs IO.Foreign
+  needs IO.Foreign.Blocking
+  needs IO.Console
+  import Blas
+
+  -- The same C function, called on the current scheduler for comparison.
+  extern "blas" : Cap(Ffi) do
+    fn direct_matmul(a: NativeF32Arr, b: NativeF32Arr, m: Int, k: Int, n: Int)
+      : Result(NativeF32Arr, String) = "march_blas_matmul_f32_direct"
+  end
+
+  pfn repeat(left: Int, multiply: Unit -> Result(NativeF32Arr, String), sum: Float): Float do
+    if left == 0 do
+      sum
+    else
+      match multiply(()) do
+        Ok(out) -> repeat(left - 1, multiply, sum +. NativeArray.get_f32(out, 0))
+        Err(message) -> panic(message)
+      end
+    end
+  end
+
+  pfn measure(name: String, mode: String, runs: Int, expected: Float,
+              multiply: Unit -> Result(NativeF32Arr, String)): Unit do
+    let start = System.monotonic_time()
+    let checksum = repeat(runs, multiply, 0.0)
+    let elapsed_ms = System.monotonic_time() - start
+    if checksum == expected do
+      println("GEMM " ++ name ++ " " ++ mode ++ " " ++ int_to_string(runs) ++ " " ++ int_to_string(elapsed_ms))
+      ()
+    else
+      panic("unexpected GEMM checksum for " ++ name ++ " " ++ mode)
+    end
+  end
+
+  pfn sample(name: String, m: Int, k: Int, n: Int, runs: Int): Unit do
+    let a_len = m * k
+    let b_len = k * n
+    let a = if a_len >= 0 do NativeArray.make_f32(a_len, 1.0) else panic("invalid left shape") end
+    let b = if b_len >= 0 do NativeArray.make_f32(b_len, 0.5) else panic("invalid right shape") end
+    let direct = fn _ -> direct_matmul(a, b, m, k, n)
+    let blocking = fn _ -> Blas.matmul_f32(a, b, m, k, n)
+    let expected = int_to_float(k) *. int_to_float(runs) *. 0.5
+    let _ = repeat(32, direct, 0.0)
+    let _ = repeat(32, blocking, 0.0)
+    measure(name, "direct", runs, expected, direct)
+    measure(name, "blocking", runs, expected, blocking)
+    measure(name, "blocking", runs, expected, blocking)
+    measure(name, "direct", runs, expected, direct)
+  end
+
+  fn main(): Unit needs IO.Console, IO.Foreign do
+    sample("tiny_1x32x32",                 1,  32,   32, 500000)
+    sample("projection_1x384x384",         1, 384,  384, 20000)
+    sample("attention_scores_32x32x32",   32,  32,   32, 30000)
+    sample("attention_scores_128x32x128",128,  32,  128, 10000)
+    sample("attention_values_128x128x32",128, 128,   32, 10000)
+    sample("projection_32x384x384",       32, 384,  384,  4000)
+    sample("projection_128x384x384",     128, 384,  384,  1500)
+    sample("ffn_expand_128x384x1536",    128, 384, 1536,   500)
+  end
+end

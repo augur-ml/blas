@@ -1,0 +1,39 @@
+mod BlasTest do
+  needs Ffi
+  needs IO.Foreign
+  needs IO.Foreign.Blocking
+  import Blas
+
+  test "multiplies two row-major FP32 matrices" do
+    let a = NativeArray.from_list_f32([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    let b = NativeArray.from_list_f32([7.0, 8.0, 9.0, 10.0, 11.0, 12.0])
+    match Blas.matmul_f32(a, b, 2, 3, 2) do
+      Ok(c) -> assert (NativeArray.to_list_f32(c) == [58.0, 64.0, 139.0, 154.0])
+      Err(_) -> assert false
+    end
+  end
+
+  test "returns zeros for an empty inner dimension" do
+    let empty = NativeArray.make_f32(0, 0.0)
+    match Blas.matmul_f32(empty, empty, 1, 0, 2) do
+      Ok(c) -> assert (NativeArray.to_list_f32(c) == [0.0, 0.0])
+      Err(_) -> assert false
+    end
+  end
+
+  test "multiplies a physically rectangular transposed left operand" do
+    let a = NativeArray.from_list_f32([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    let b = NativeArray.from_list_f32([1.0, 2.0, 3.0])
+    let product = Blas.matmul_transposed_lhs_f32(a, b, 2, 3, 1)
+    assert Result.map(product, NativeArray.to_list_f32) == Ok([22.0, 28.0])
+    assert Result.is_err(Blas.matmul_transposed_lhs_f32(a, b, 2, 4, 1))
+  end
+
+  test "rejects mismatched input lengths" do
+    let a = NativeArray.make_f32(1, 1.0)
+    match Blas.matmul_f32(a, a, 2, 1, 1) do
+      Ok(_) -> assert false
+      Err(message) -> assert (message == "BLAS dimensions do not match the input lengths")
+    end
+  end
+end

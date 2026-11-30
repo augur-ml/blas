@@ -1,0 +1,20 @@
+[package]
+name = "blas"
+version = "0.1.0"
+type = "lib"
+description = "BLAS operations for March native arrays"
+author = ""
+license = "MIT"
+
+[deps]
+
+[[ffi]]
+sources = ["native/blas.c"]
+
+[[ffi]]
+os = "macos"
+link = ["-framework Accelerate"]
+
+[[ffi]]
+os = "linux"
+link = ["-lopenblas"]
