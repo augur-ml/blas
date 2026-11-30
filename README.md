@@ -36,7 +36,7 @@ Forge links Accelerate on macOS and OpenBLAS on Linux (install
 
 ```toml
 [deps]
-blas = { git = "https://github.com/march-language/blas.git", tag = "v0.1.0", grant = ["IO.Foreign"] }
+blas = { git = "https://github.com/augur-ml/blas.git", tag = "v0.1.0", grant = ["IO.Foreign"] }
 
 [ffi]
 dependencies = ["blas"]
